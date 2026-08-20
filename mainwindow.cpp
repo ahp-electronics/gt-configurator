@@ -1576,8 +1576,9 @@ void MainWindow::UpdateValues(int axis)
         ui->Worm_0->setValue(ahp_gt_get_worm_teeth(0));
         ui->Crown_0->setValue(ahp_gt_get_crown_teeth(0));
         ui->Acceleration_0->setValue(ui->Acceleration_0->maximum() - ahp_gt_get_acceleration_angle(0) * 1800.0 / M_PI);
-        ui->MaxSpeed_0->setMaximum(2000);
-        ui->Ra_Speed->setMaximum(2000);
+        double min_timing = (1000 * ahp_gt_get_crown_timing(0) / totalsteps);
+        ui->MaxSpeed_0->setMaximum(min_timing);
+        ui->Ra_Speed->setMaximum(min_timing);
         ui->MaxSpeed_0->setValue(ahp_gt_get_max_speed(0) * ahp_gt_get_crown_timing(0) / M_PI / 2);
         ui->MaxSpeed_label_0->setText("Maximum speed: " + QString::number(ahp_gt_get_max_speed(0) * ahp_gt_get_crown_timing(0) / M_PI / 2) + "x");
         ui->Coil_0->setCurrentIndex(ahp_gt_get_stepping_conf(0));
@@ -1608,8 +1609,9 @@ void MainWindow::UpdateValues(int axis)
         ui->Worm_1->setValue(ahp_gt_get_worm_teeth(1));
         ui->Crown_1->setValue(ahp_gt_get_crown_teeth(1));
         ui->Acceleration_1->setValue(ui->Acceleration_1->maximum() - ahp_gt_get_acceleration_angle(1) * 1800.0 / M_PI);
-        ui->MaxSpeed_1->setMaximum(2000);
-        ui->Dec_Speed->setMaximum(2000);
+        double min_timing = (1000 * ahp_gt_get_crown_timing(1) / totalsteps);
+        ui->MaxSpeed_1->setMaximum(min_timing);
+        ui->Dec_Speed->setMaximum(min_timing);
         ui->MaxSpeed_1->setValue(ahp_gt_get_max_speed(1) * ahp_gt_get_crown_timing(1) / M_PI / 2);
         ui->MaxSpeed_label_1->setText("Maximum speed: " + QString::number(ahp_gt_get_max_speed(1) * ahp_gt_get_crown_timing(1) / M_PI / 2) + "x");
         ui->Coil_1->setCurrentIndex(ahp_gt_get_stepping_conf(1));
