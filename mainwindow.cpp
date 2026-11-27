@@ -412,12 +412,12 @@ MainWindow::MainWindow(QWidget *parent)
     stop_correction[1] = true;
     settings = new QSettings(ini, QSettings::Format::IniFormat);
     isConnected = false;
-    this->setFixedSize(1100, 640);
+    this->setFixedSize(1135, 640);
     ui->setupUi(this);
     QString lastPort = settings->value("LastPort", "").toString();
     if(lastPort != "")
         ui->ComPort->addItem(lastPort);
-    ui->ComPort->addItem("localhost:11880");
+    ui->ComPort->addItem("192.168.4.1:11880");
     QList<QSerialPortInfo> ports = QSerialPortInfo::availablePorts();
     if(ports.length() > 0)
     {
@@ -485,45 +485,65 @@ MainWindow::MainWindow(QWidget *parent)
         thread->requestInterruption();
         thread->unlock();
     });
+    connect(ui->Divider0, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged),
+    [ = ](int value)
+    {
+        ahp_gt_set_divider(0, value);
+    });
+    connect(ui->Divider1, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged),
+    [ = ](int value)
+    {
+        ahp_gt_set_divider(1, value);
+    });
+    connect(ui->Multiplier0, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged),
+    [ = ](int value)
+    {
+        ahp_gt_set_multiplier(0, value);
+    });
+    connect(ui->Multiplier1, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged),
+    [ = ](int value)
+    {
+        ahp_gt_set_multiplier(1, value);
+    });
     connect(ui->LoadFW, static_cast<void (QPushButton::*)(bool)>(&QPushButton::clicked),
-            [ = ](bool triggered)
-            {
-                QStringList versions = CheckFirmware("https://www.iliaplatone.com/firmware.php?product=gt*", 3000);
-                if(versions.count() > 0) {
-                    ui->FW_List->clear();
-                    for (QString version : versions)
-                        ui->FW_List->addItem(version.replace("firmware/", "").replace("-firmware.bin", ""));
-                }
-            });
+    [ = ](bool triggered)
+    {
+        QStringList versions = CheckFirmware("https://www.iliaplatone.com/firmware.php?product=gt*", 3000);
+        if(versions.count() > 0) {
+            ui->FW_List->clear();
+            for (QString version : versions)
+                ui->FW_List->addItem(version.replace("firmware/", "").replace("-firmware.bin", ""));
+        }
+    });
     connect(ui->FW_List, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged),
-            [ = ](int value)
-            {
-                QString url = "https://www.iliaplatone.com/firmware.php?download=yes&product="+ui->FW_List->currentText();
-                if(DownloadFirmware(url, firmwareFilename, settings))
-                    ui->Write->setText("Flash");
-                else {
-                    QFile f(firmwareFilename);
-                    QFile s("qrc:/data/"+ui->FW_List->currentText()+".json");
-                    s.open(QIODevice::ReadOnly);
-                    QJsonDocument doc = QJsonDocument::fromJson(s.readAll());
-                    s.close();
-                    QJsonObject obj = doc.object();
-                    QString base64 = obj["data"].toString();
-                    if(base64.isNull() || base64.isEmpty()) {
-                        f.close();
-                        goto dl_end;
-                    }
-                    f.write(QByteArray::fromBase64(base64.toUtf8()));
-                    f.close();
-                }
-                ui->Connection->setEnabled(false);
-                ui->Control->setEnabled(false);
-                ui->commonSettings->setEnabled(false);
-                ui->AdvancedRA->setEnabled(false);
-                ui->AdvancedDec->setEnabled(false);
-            dl_end:
-                return;
-            });
+    [ = ](int value)
+    {
+        QString url = "https://www.iliaplatone.com/firmware.php?download=yes&product="+ui->FW_List->currentText();
+        if(DownloadFirmware(url, firmwareFilename, settings))
+            ui->Write->setText("Flash");
+        else {
+            QFile f(firmwareFilename);
+            QFile s("qrc:/data/"+ui->FW_List->currentText()+".json");
+            s.open(QIODevice::ReadOnly);
+            QJsonDocument doc = QJsonDocument::fromJson(s.readAll());
+            s.close();
+            QJsonObject obj = doc.object();
+            QString base64 = obj["data"].toString();
+            if(base64.isNull() || base64.isEmpty()) {
+                f.close();
+                goto dl_end;
+            }
+            f.write(QByteArray::fromBase64(base64.toUtf8()));
+            f.close();
+        }
+        ui->Connection->setEnabled(false);
+        ui->Control->setEnabled(false);
+        ui->commonSettings->setEnabled(false);
+        ui->AdvancedRA->setEnabled(false);
+        ui->AdvancedDec->setEnabled(false);
+    dl_end:
+        return;
+    });
     connect(ui->Connect, static_cast<void (QPushButton::*)(bool)>(&QPushButton::clicked),
             [ = ](bool checked)
     {
@@ -537,7 +557,11 @@ MainWindow::MainWindow(QWidget *parent)
         {
             address = ui->ComPort->currentText().split(":")[0];
             port = ui->ComPort->currentText().split(":")[1].toInt();
-            if(!ahp_gt_connect_udp(address.toStdString().c_str(), port)) {
+            QTcpSocket socket;
+            socket.connectToHost(address, port);
+            socket.waitForConnected();
+            if(socket.isOpen())
+            if(!ahp_gt_connect_fd((int)socket.socketDescriptor())) {
                 WriteThread->start();
                 WriteThread->block(6000);
             }
@@ -1374,12 +1398,46 @@ MainWindow::MainWindow(QWidget *parent)
                 if(a == 0)
                 {
                     ui->CurrentSteps_0->setText(QString::number((int)currentSteps[a]));
-                    ui->Rate_0->setText("deg/sec: " + QString::number(Speed[a]));
+                    switch(ui->comboBox_4->currentIndex()) {
+                    case 0:
+                        ui->Rate_0->setText(QString::number(Speed[a]*3600));
+                        break;
+                    case 1:
+                        ui->Rate_0->setText(QString::number(Speed[a]));
+                        break;
+                    case 2:
+                        ui->Rate_0->setText(QString::number(Speed[a]*ahp_gt_get_totalsteps(a)/360.0));
+                        break;
+                    case 3:
+                        ui->Rate_0->setText(QString::number(Speed[a]*(ahp_gt_get_totalsteps(a)/ahp_gt_get_motor_steps(a))));
+                        break;
+                    case 4:
+                        ui->Rate_0->setText(QString::number(Speed[a]*(ahp_gt_get_totalsteps(a)/ahp_gt_get_wormsteps(a))));
+                        break;
+                    default:break;
+                    }
                 }
                 if(a == 1)
                 {
                     ui->CurrentSteps_1->setText(QString::number(currentSteps[a]));
-                    ui->Rate_1->setText("deg/sec: " + QString::number(Speed[a]));
+                    switch(ui->comboBox_4->currentIndex()) {
+                    case 0:
+                        ui->Rate_1->setText(QString::number(Speed[a]*3600));
+                        break;
+                    case 1:
+                        ui->Rate_1->setText(QString::number(Speed[a]));
+                        break;
+                    case 2:
+                        ui->Rate_1->setText(QString::number(Speed[a]*ahp_gt_get_totalsteps(a)/360.0));
+                        break;
+                    case 3:
+                        ui->Rate_1->setText(QString::number(Speed[a]*(ahp_gt_get_totalsteps(a)/ahp_gt_get_motor_steps(a))));
+                        break;
+                    case 4:
+                        ui->Rate_1->setText(QString::number(Speed[a]*(ahp_gt_get_totalsteps(a)/ahp_gt_get_wormsteps(a))));
+                        break;
+                    default:break;
+                    }
                 }
                 UpdateValues(a);
             }
@@ -1557,26 +1615,59 @@ void MainWindow::UpdateValues(int axis)
     if(axis == 0)
     {
         double totalsteps = ahp_gt_get_totalsteps(0) * ahp_gt_get_divider(0) / ahp_gt_get_multiplier(0);
-        ui->Divider0->setText(QString::number(ahp_gt_get_divider(0)));
-        ui->Multiplier0->setText(QString::number(ahp_gt_get_multiplier(0)));
+        ui->Divider0->setValue(ahp_gt_get_divider(0));
+        ui->Multiplier0->setValue(ahp_gt_get_multiplier(0));
         ui->WormSteps0->setText(QString::number(ahp_gt_get_wormsteps(0)));
         ui->TotalSteps0->setText(QString::number(ahp_gt_get_totalsteps(0)));
         ui->TrackingFrequency_0->setText("Steps/s: " + QString::number(totalsteps / ahp_gt_get_crown_timing(0)));
-        ui->SPT_0->setText("sec/turn: " + QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0)*ahp_gt_get_worm_teeth(0) / ahp_gt_get_motor_teeth(0))));
+        switch(ui->comboBox_3->currentIndex()) {
+        case 0:
+            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0)*ahp_gt_get_worm_teeth(0) / ahp_gt_get_motor_teeth(0))));
+            break;
+        case 1:
+            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0) / ahp_gt_get_motor_teeth(0))));
+            break;
+        case 3:
+            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0)*ahp_gt_get_worm_teeth(0) / ahp_gt_get_motor_teeth(0)) * 60));
+            break;
+        case 4:
+            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0) / ahp_gt_get_motor_teeth(0)) * 60));
+            break;
+        default:break;
+        }
         double L = (double)ui->Inductance_0->value() / 1000000.0;
         double R = (double)ui->Resistance_0->value() / 1000.0;
         double mI = (double)ui->Current_0->value() / 1000.0;
         double mV = (double)ui->Voltage_0->value();
         double Z = sqrt(fmax(0, pow(mV / mI, 2.0) - pow(R, 2.0)));
-        double f = (2.0 * M_PI * Z / L);
-        ui->PWMFrequency_0->setText("PWM Hz: " + QString::number(f));
-        ui->GotoFrequency_0->setText("Goto Hz: " + QString::number(totalsteps * ahp_gt_get_max_speed(0) / M_PI / 2));
+        double f = (Z / L);
+        switch(ui->comboBox_1->currentIndex()) {
+        case 0:
+            ui->PWMFrequency_0->setText(QString::number(2.0 * M_PI * f));
+            break;
+        case 1:
+            ui->PWMFrequency_0->setText(QString::number(f));
+            break;
+        default:break;
+        }
+        switch(ui->comboBox_2->currentIndex()) {
+        case 0:
+            ui->GotoFrequency_0->setText(QString::number(totalsteps * ahp_gt_get_max_speed(0) / M_PI / 2));
+            break;
+        case 1:
+            ui->GotoFrequency_0->setText(QString::number(totalsteps * ahp_gt_get_max_speed(0) / M_PI / 2 / ahp_gt_get_motor_steps(0)));
+            break;
+        case 2:
+            ui->GotoFrequency_0->setText(QString::number(totalsteps * ahp_gt_get_max_speed(0) / M_PI / 2 / ahp_gt_get_motor_steps(0) * 60));
+            break;
+        default:break;
+        }
         ui->MotorSteps_0->setValue(ahp_gt_get_motor_steps(0));
         ui->Motor_0->setValue(ahp_gt_get_motor_teeth(0));
         ui->Worm_0->setValue(ahp_gt_get_worm_teeth(0));
         ui->Crown_0->setValue(ahp_gt_get_crown_teeth(0));
         ui->Acceleration_0->setValue(ui->Acceleration_0->maximum() - ahp_gt_get_acceleration_angle(0) * 1800.0 / M_PI);
-        double min_timing = (1000 * ahp_gt_get_crown_timing(0) / totalsteps);
+        double min_timing = (2.0 * M_PI * f * ahp_gt_get_crown_timing(0) / totalsteps);
         ui->MaxSpeed_0->setMaximum(min_timing);
         ui->Ra_Speed->setMaximum(min_timing);
         ui->MaxSpeed_0->setValue(ahp_gt_get_max_speed(0) * ahp_gt_get_crown_timing(0) / M_PI / 2);
@@ -1590,26 +1681,59 @@ void MainWindow::UpdateValues(int axis)
     else if (axis == 1)
     {
         double totalsteps = ahp_gt_get_totalsteps(1) * ahp_gt_get_divider(1) / ahp_gt_get_multiplier(1);
-        ui->Divider1->setText(QString::number(ahp_gt_get_divider(1)));
-        ui->Multiplier1->setText(QString::number(ahp_gt_get_multiplier(1)));
+        ui->Divider1->setValue(ahp_gt_get_divider(1));
+        ui->Multiplier1->setValue(ahp_gt_get_multiplier(1));
         ui->WormSteps1->setText(QString::number(ahp_gt_get_wormsteps(1)));
         ui->TotalSteps1->setText(QString::number(ahp_gt_get_totalsteps(1)));
         ui->TrackingFrequency_1->setText("Steps/s: " + QString::number(totalsteps / ahp_gt_get_crown_timing(1)));
-        ui->SPT_1->setText("sec/turn: " + QString::number(ahp_gt_get_crown_timing(1) / (ahp_gt_get_crown_teeth(1)*ahp_gt_get_worm_teeth(1) / ahp_gt_get_motor_teeth(1))));
+        switch(ui->comboBox_7->currentIndex()) {
+        case 0:
+            ui->SPT_1->setText(QString::number(ahp_gt_get_crown_timing(1) / (ahp_gt_get_crown_teeth(1)*ahp_gt_get_worm_teeth(1) / ahp_gt_get_motor_teeth(1))));
+            break;
+        case 1:
+            ui->SPT_1->setText(QString::number(ahp_gt_get_crown_timing(1) / (ahp_gt_get_crown_teeth(1) / ahp_gt_get_motor_teeth(1))));
+            break;
+        case 3:
+            ui->SPT_1->setText(QString::number(ahp_gt_get_crown_timing(1) / (ahp_gt_get_crown_teeth(1)*ahp_gt_get_worm_teeth(1) / ahp_gt_get_motor_teeth(1)) * 60));
+            break;
+        case 4:
+            ui->SPT_1->setText(QString::number(ahp_gt_get_crown_timing(1) / (ahp_gt_get_crown_teeth(1) / ahp_gt_get_motor_teeth(1)) * 60));
+            break;
+        default:break;
+        }
         double L = (double)ui->Inductance_1->value() / 1000000.0;
         double R = (double)ui->Resistance_1->value() / 1000.0;
         double mI = (double)ui->Current_1->value() / 1000.0;
         double mV = (double)ui->Voltage_1->value();
         double Z = sqrt(fmax(0, pow(mV / mI, 2.0) - pow(R, 2.0)));
-        double f = (2.0 * M_PI * Z / L);
-        ui->PWMFrequency_1->setText("PWM Hz: " + QString::number(f));
-        ui->GotoFrequency_1->setText("Goto Hz: " + QString::number(totalsteps * ahp_gt_get_max_speed(1) / M_PI / 2));
+        double f = (Z / L);
+        switch(ui->comboBox_5->currentIndex()) {
+        case 0:
+            ui->PWMFrequency_1->setText(QString::number(2.0 * M_PI * f));
+            break;
+        case 1:
+            ui->PWMFrequency_1->setText(QString::number(f));
+            break;
+        default:break;
+        }
+        switch(ui->comboBox_6->currentIndex()) {
+        case 0:
+            ui->GotoFrequency_1->setText(QString::number(totalsteps * ahp_gt_get_max_speed(1) / M_PI / 2));
+            break;
+        case 1:
+            ui->GotoFrequency_1->setText(QString::number(totalsteps * ahp_gt_get_max_speed(1) / M_PI / 2 / ahp_gt_get_motor_steps(1)));
+            break;
+        case 2:
+            ui->GotoFrequency_1->setText(QString::number(totalsteps * ahp_gt_get_max_speed(1) / M_PI / 2 / ahp_gt_get_motor_steps(1) / 60));
+            break;
+        default:break;
+        }
         ui->MotorSteps_1->setValue(ahp_gt_get_motor_steps(1));
         ui->Motor_1->setValue(ahp_gt_get_motor_teeth(1));
         ui->Worm_1->setValue(ahp_gt_get_worm_teeth(1));
         ui->Crown_1->setValue(ahp_gt_get_crown_teeth(1));
         ui->Acceleration_1->setValue(ui->Acceleration_1->maximum() - ahp_gt_get_acceleration_angle(1) * 1800.0 / M_PI);
-        double min_timing = (1000 * ahp_gt_get_crown_timing(1) / totalsteps);
+        double min_timing = (2.0 * M_PI * f * ahp_gt_get_crown_timing(1) / totalsteps);
         ui->MaxSpeed_1->setMaximum(min_timing);
         ui->Dec_Speed->setMaximum(min_timing);
         ui->MaxSpeed_1->setValue(ahp_gt_get_max_speed(1) * ahp_gt_get_crown_timing(1) / M_PI / 2);
