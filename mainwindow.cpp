@@ -1478,8 +1478,7 @@ MainWindow::MainWindow(QWidget *parent)
             {
                 if(s < _n_speeds - 1)
                     lastSpeeds[a][s] = lastSpeeds[a][s + 1];
-                else
-                    lastSpeeds[a][s] = diffSteps;
+                lastSpeeds[a][s] = diffSteps;
                 Speed[a] += lastSpeeds[a][s];
             }
             Speed[a] /= _n_speeds * diffTime;
@@ -1625,13 +1624,13 @@ void MainWindow::UpdateValues(int axis)
             ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0)*ahp_gt_get_worm_teeth(0) / ahp_gt_get_motor_teeth(0))));
             break;
         case 1:
-            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0) / ahp_gt_get_motor_teeth(0))));
+            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / ahp_gt_get_crown_teeth(0)));
             break;
         case 3:
-            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0)*ahp_gt_get_worm_teeth(0) / ahp_gt_get_motor_teeth(0)) * 60));
+            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) * 60 / (ahp_gt_get_crown_teeth(0)*ahp_gt_get_worm_teeth(0) / ahp_gt_get_motor_teeth(0))));
             break;
         case 4:
-            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) / (ahp_gt_get_crown_teeth(0) / ahp_gt_get_motor_teeth(0)) * 60));
+            ui->SPT_0->setText(QString::number(ahp_gt_get_crown_timing(0) * 60 / ahp_gt_get_crown_teeth(0)));
             break;
         default:break;
         }

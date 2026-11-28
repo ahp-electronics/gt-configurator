@@ -120,10 +120,10 @@ color: rgb(255, 255, 255);</string>
      <widget class="QSlider" name="Ra_Speed">
       <property name="geometry">
        <rect>
-        <x>90</x>
+        <x>120</x>
         <y>370</y>
-        <width>141</width>
-        <height>16</height>
+        <width>111</width>
+        <height>20</height>
        </rect>
       </property>
       <property name="minimum">
@@ -150,12 +150,12 @@ color: rgb(255, 255, 255);</string>
        <rect>
         <x>10</x>
         <y>370</y>
-        <width>81</width>
+        <width>111</width>
         <height>16</height>
        </rect>
       </property>
       <property name="text">
-       <string>Ra Speed</string>
+       <string>Ra Speed:</string>
       </property>
      </widget>
      <widget class="QLabel" name="Dec_Speed_label">
@@ -163,21 +163,21 @@ color: rgb(255, 255, 255);</string>
        <rect>
         <x>10</x>
         <y>390</y>
-        <width>81</width>
+        <width>111</width>
         <height>16</height>
        </rect>
       </property>
       <property name="text">
-       <string>Dec Speed</string>
+       <string>Dec Speed:</string>
       </property>
      </widget>
      <widget class="QSlider" name="Dec_Speed">
       <property name="geometry">
        <rect>
-        <x>90</x>
+        <x>120</x>
         <y>390</y>
-        <width>141</width>
-        <height>16</height>
+        <width>111</width>
+        <height>20</height>
        </rect>
       </property>
       <property name="minimum">
